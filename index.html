@@ -24,11 +24,14 @@ button{font:inherit;border:0;border-radius:10px;padding:10px 14px;background:var
 button.g{background:var(--card);color:var(--mut);border:1px solid var(--ln)}
 .sum{display:flex;gap:14px;font-size:14px;color:var(--mut);margin:4px 2px 10px}
 .sum b{color:var(--tx)}
+.search{width:100%;margin:0 0 10px}
 table{width:100%;border-collapse:collapse;background:var(--card);border-radius:12px;overflow:hidden}
 th{text-align:left;font-size:13px;color:var(--mut);padding:10px 12px;border-bottom:1px solid var(--ln)}
 td{padding:0;border-bottom:1px solid var(--ln)}
 tr:last-child td{border-bottom:0}
 td.n{padding:12px}
+.stname{display:flex;align-items:center;gap:6px;width:100%;padding:0;background:transparent;color:var(--tx);border-radius:0;text-align:left;font-weight:400}
+.stname .editicon{flex:none;color:var(--mut);font-size:14px;opacity:.65}
 td.s{width:108px;padding:8px 0 8px 12px;text-align:right;vertical-align:middle;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:manipulation}
 td.s .mk{display:inline-grid;place-items:center;box-sizing:border-box;width:48px;height:36px;padding:0 0 4px;border-radius:9px;border:1px solid var(--ln);font-weight:700;font-size:18px;line-height:1;text-align:center;vertical-align:middle}
 td.s.p .mk{color:#fff;background:var(--ok);border-color:transparent;padding:0 0 2px 2px}
@@ -61,23 +64,27 @@ details .add{margin-top:8px}
 .ovc{max-width:420px;background:var(--card);color:var(--tx);padding:22px 16px;border-radius:16px;text-align:center;font-size:17px;box-shadow:0 8px 30px rgba(0,0,0,.25)}
 .ovc small{display:block;margin-top:8px;font-size:13px;line-height:1.35;font-weight:400;white-space:nowrap}
 .ovc small.wrap{white-space:normal}
+.ovc input{width:100%;margin-top:14px}
+.editerr{min-height:18px;margin-top:6px;color:#dc2626;font-size:13px}
+.editactions{display:flex;gap:8px;margin-top:8px}.editactions button{flex:1}
 @keyframes fi{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
 </style>
 </head>
 <body>
-<div class="top"><div class="brand"><div class="ttl" id="ttl">Посещаемость</div><div class="found" id="found"></div></div><button type="button" class="side"><div id="off"></div><div class="ver">версия 51</div></button></div>
+<div class="top"><div class="brand"><div class="ttl" id="ttl">Посещаемость</div><div class="found" id="found"></div></div><button type="button" class="side"><div id="off"></div><div class="ver">версия 56</div></button></div>
 <div class="bar">
   <select id="cls"></select>
   <input type="date" id="date">
 </div>
 <div class="ph" id="ph" hidden></div>
 <div class="sum" id="sum"></div>
+<input class="search" id="search" type="search" placeholder="Поиск по имени или фамилии" aria-label="Поиск по имени или фамилии" autocomplete="off" enterkeyhint="search">
 <table>
   <thead><tr><th>Ученик</th><th class="m">Отметка</th><th></th></tr></thead>
   <tbody id="rows"></tbody>
 </table>
 <div class="add"><input id="newst" placeholder="Новый ученик" autocomplete="off"><button id="addst">Добавить</button></div>
-<div class="hint">Нажатие ставит +. Ещё раз — н. Нажатие на н убирает отметку. Двойное нажатие сразу ставит н. Выберите дату, чтобы посмотреть отметки за этот день.</div>
+<div class="hint">Нажатие ставит +. Ещё раз — н. Нажатие на н убирает отметку. Двойное нажатие сразу ставит н. Нажмите на имя ученика, чтобы изменить его. Выберите дату, чтобы посмотреть отметки за этот день.</div>
 <div class="ghost" id="ghost">ты всё-таки заглянула сюда</div>
 <details>
   <summary>Классы</summary>
@@ -110,14 +117,17 @@ function drawClasses(){
   $("cls").value=cur;S.last=cur;save();
 }
 function esc(t){return String(t).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
+function searchNorm(s){return String(s).replace(/\u00A0/g," ").trim().toLowerCase().replace(/ё/g,"е")}
 function draw(){
   drawClsList();
-  var list=S.classes[cur]||[],m=S.marks[mk()]||{},p=0,a=0;
+  var list=S.classes[cur]||[],m=S.marks[mk()]||{},p=0,a=0,q=searchNorm($("search").value),html="";
   if(sortList(list))save();
-  $("rows").innerHTML=list.length?list.map(function(n,i){
-    var v=m[n];if(v==1)p++;if(v==2)a++;
-    return '<tr><td class="n">'+esc(n)+'</td><td class="s '+(v==1?'p':v==2?'a':'')+'" data-i="'+i+'"><span class="mk">'+(v==1?'+':v==2?'н':'')+'</span></td><td class="x'+(pend===String(i)?' c':'')+'" data-d="'+i+'">'+(pend===String(i)?'Удалить?':'✕')+'</td></tr>';
-  }).join(""):'<tr><td class="empty" colspan="3">Добавьте учеников ниже</td></tr>';
+  for(var i=0;i<list.length;i++){
+    var n=list[i],v=m[n];if(v==1)p++;if(v==2)a++;
+    if(q&&searchNorm(n).indexOf(q)<0)continue;
+    html+='<tr><td class="n"><button type="button" class="stname" data-e="'+i+'" aria-label="Изменить ученика '+esc(n)+'">'+esc(n)+'<span class="editicon" aria-hidden="true">✎</span></button></td><td class="s '+(v==1?'p':v==2?'a':'')+'" data-i="'+i+'"><span class="mk">'+(v==1?'+':v==2?'н':'')+'</span></td><td class="x'+(pend===String(i)?' c':'')+'" data-d="'+i+'">'+(pend===String(i)?'Удалить?':'✕')+'</td></tr>';
+  }
+  $("rows").innerHTML=list.length?(html||'<tr><td class="empty" colspan="3">По запросу никого не найдено</td></tr>'):'<tr><td class="empty" colspan="3">Добавьте учеников ниже</td></tr>';
   $("sum").innerHTML='<span>Приехали: <b>'+p+'</b></span><span>Оповестили: <b>'+a+'</b></span><span>Нет отметки: <b>'+(list.length-p-a)+'</b></span>';
 }
 function setMark(name,v){
@@ -126,8 +136,44 @@ function setMark(name,v){
   save();draw();
 }
 var timer=null,tapI=null,pend=null;
+function editDialog(title,old,onSave){
+  var o=document.createElement("div");o.className="ov";
+  o.innerHTML='<div class="ovc"><div>'+esc(title)+'</div><input type="text" aria-label="'+esc(title)+'"><div class="editerr" role="alert"></div><div class="editactions"><button type="button" class="g" data-cancel>Отмена</button><button type="button" data-save>Сохранить</button></div></div>';
+  var input=o.querySelector("input"),err=o.querySelector(".editerr");
+  input.value=old;
+  function close(){o.remove()}
+  function submit(){
+    var result=onSave(input.value.trim());
+    if(result){err.textContent=result;return}
+    close();
+  }
+  o.querySelector("[data-save]").onclick=submit;
+  o.querySelector("[data-cancel]").onclick=close;
+  o.addEventListener("click",function(e){if(e.target===o)close()});
+  input.onkeydown=function(e){if(e.key==="Enter")submit();if(e.key==="Escape")close()};
+  document.body.appendChild(o);input.focus();input.select();
+}
+function renameSt(i){
+  var list=S.classes[cur],old=list&&list[i];if(!old)return;
+  editDialog("Изменить ученика",old,function(v){
+    if(!v)return "Введите имя ученика";
+    if(v===old)return;
+    if(list.some(function(n,j){return j!==i&&n===v}))return "Такой ученик уже есть";
+    list[i]=v;
+    Object.keys(S.marks).forEach(function(k){
+      if(k.indexOf(cur+"|")!==0)return;
+      var m=S.marks[k];
+      if(Object.prototype.hasOwnProperty.call(m,old)){
+        if(!Object.prototype.hasOwnProperty.call(m,v))m[v]=m[old];
+        delete m[old];
+      }
+    });
+    pend=null;save();draw();
+  });
+}
 document.addEventListener("dblclick",function(e){e.preventDefault()});
 $("rows").addEventListener("click",function(e){
+  var edit=e.target.closest("[data-e]");if(edit){renameSt(+edit.getAttribute("data-e"));return}
   var del=e.target.closest("[data-d]");
   if(del){var d=del.getAttribute("data-d");if(pend===d){S.classes[cur].splice(+d,1);pend=null;save();draw()}else{pend=d;draw();setTimeout(function(){if(pend===d){pend=null;draw()}},3000)}return}pend=null;
   var cell=e.target.closest("[data-i]");if(!cell)return;var i=cell.getAttribute("data-i");
@@ -141,6 +187,7 @@ $("rows").addEventListener("click",function(e){
 });
 $("cls").onchange=function(){cur=this.value;S.last=cur;save();draw()};
 $("date").onchange=draw;
+$("search").addEventListener("input",draw);
 function normName(s){return String(s).replace(/\u00A0/g," ").replace(/[\u200B\uFEFF]/g,"").replace(/[.!?…]+$/g,"").trim().toLowerCase()}
 function byName(a,b){return String(a).localeCompare(b,"ru",{sensitivity:"base"})}
 function sortList(list){
@@ -153,7 +200,7 @@ function sortList(list){
 function addSt(){
   var v=$("newst").value.trim();if(!v)return;var cw=null;Object.keys(LOVE.codes).forEach(function(k){if(normName(k)===normName(v))cw=LOVE.codes[k]});if(cw){$("newst").value="";var note=Array.isArray(cw)?cw[1]:null;egg("code",Array.isArray(cw)?cw[0]:cw,true,note,!!note);return}
   var l=S.classes[cur];if(l.indexOf(v)<0)l.push(v);
-  $("newst").value="";save();draw();
+  $("newst").value="";$("search").value="";save();draw();
 }
 $("addst").onclick=addSt;
 $("newst").onkeydown=function(e){if(e.key==="Enter")addSt()};
@@ -163,15 +210,30 @@ $("addcls").onclick=function(){
   cur=v;$("newcls").value="";save();drawClasses();draw();
 };
 var pendC=null;
+function renameClass(old){
+  editDialog("Изменить класс",old,function(v){
+    if(!v)return "Введите название класса";
+    if(v===old)return;
+    if(S.classes[v])return "Такой класс уже есть";
+    var classes={};Object.keys(S.classes).forEach(function(n){classes[n===old?v:n]=S.classes[n]});S.classes=classes;
+    var marks={};Object.keys(S.marks).forEach(function(k){
+      var nk=k.indexOf(old+"|")===0?v+"|"+k.slice(old.length+1):k;
+      marks[nk]=S.marks[k];
+    });S.marks=marks;
+    if(cur===old)cur=v;
+    pendC=null;save();drawClasses();draw();
+  });
+}
 function drawClsList(){
   $("clslist").innerHTML=Object.keys(S.classes).map(function(n){
     var c=S.classes[n].length,on=n===cur,p=pendC===n;
-    return '<div class="cr'+(on?' on':'')+'" data-n="'+esc(n)+'"><span class="cn">'+esc(n)+' <i>'+c+' уч.</i></span><button class="g cd'+(p?' c':'')+'" data-x="1">'+(p?'Удалить «'+esc(n)+'»?':'Удалить')+'</button></div>';
+    return '<div class="cr'+(on?' on':'')+'" data-n="'+esc(n)+'"><span class="cn">'+esc(n)+' <i>'+c+' уч.</i></span><button class="g cd" data-e="1" aria-label="Переименовать класс '+esc(n)+'">Изменить</button><button class="g cd'+(p?' c':'')+'" data-x="1">'+(p?'Удалить «'+esc(n)+'»?':'Удалить')+'</button></div>';
   }).join("");
 }
 $("clslist").addEventListener("click",function(e){
   var row=e.target.closest(".cr");if(!row)return;
   var n=row.getAttribute("data-n");
+  if(e.target.getAttribute("data-e")){renameClass(n);return}
   if(e.target.getAttribute("data-x")){
     if(pendC===n){
       delete S.classes[n];
@@ -227,6 +289,19 @@ var LOVE={
   prize:"Ты выиграла Kinder Bueno 🍫",
   prizeNote:"(к кому обратиться за наградой ты знаешь ☺️)"
 };
+var MORNING=[
+  "Пусть это утро станет началом хорошего и не слишком сложного дня ☀️",
+  "Доброе утро. Пусть даже привычные моменты сегодня приносят радость 🌷",
+  "Доброе утро. Пусть день начнётся без спешки и лишних тревог 💛",
+  "Пусть тебя окружает забота так же, как ты заботишься о других ✨",
+  "Ты справляешься лучше, чем иногда кажется. Хорошего утра 💛",
+  "Доброе утро. Пусть сегодня найдётся время для чего-то приятного лично для тебя 🌞",
+  "С новым днём. Береги себя и не забывай о маленьких паузах ☕️",
+  "Пусть сегодня ученики радуют, дела решаются, а время для себя остаётся 🌼",
+  "Доброе утро. Твоё тепло и забота значат больше, чем ты думаешь 💛",
+  "Хорошего утра. Пусть день пройдёт легко и порадует тебя улыбками 😊",
+  "С добрым утром. Пусть сегодня случится что-то, что согреет тебя 🌸"
+];
 var EGGS=["ttl","sum","code","off","sel","swl","swp"];
 function foundN(){var f=S.found||{};return EGGS.reduce(function(n,k){return n+(k==="off"?(f.off||S.kb?1:0):(f[k]?1:0))},0)}
 function drawFound(){var el=$("found");if(el)el.textContent="Секретики: "+foundN()+" из "+EGGS.length}
@@ -332,18 +407,13 @@ $("found").addEventListener("touchstart",function(e){
 $("found").addEventListener("mousedown",function(e){if(e.button===0)armRst(e.clientX,e.clientY)});
 $("found").addEventListener("contextmenu",function(e){e.preventDefault()});
 function dailyPhrase(){
-  var d=new Date(),k=today();
-  if(S.ph===k)return;
-  var t=LOVE.dates[k.slice(5)];
-  if(!t){
-    var pool=LOVE.day.slice();
-    if(d.getDay()===5)pool=LOVE.fri.concat(pool);
-    else if(d.getHours()>=19)pool=LOVE.eve.concat(pool);
-    if(pool.length)t=pool[Math.floor(d.getTime()/864e5)%pool.length];
-  }
-  if(!t)return;
+  var d=new Date(),k=today(),h=d.getHours();
+  if(S.ph===k||h<6||h>=12)return;
+  var pool=MORNING;
+  var t=pool[Math.floor(d.getTime()/864e5)%pool.length];
   var el=$("ph");el.textContent=t;el.hidden=false;
-  el.onclick=function(){el.hidden=true;S.ph=k;save()};
+  S.ph=k;save();
+  el.onclick=function(){el.hidden=true};
 }
 dailyPhrase();
 drawClasses();draw();
